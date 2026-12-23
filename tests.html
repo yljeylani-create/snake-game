@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Snake tests</title>
+<body style="font: 16px/1.6 system-ui; margin: 2rem">
+<h1>Snake tests</h1>
+<ul id="results"></ul>
+<p id="summary"></p>
+<script src="snake.js"></script>
+<script>
+  let passed = 0, total = 0;
+  function test(name, check) {
+    total++;
+    let error = "";
+    try { if (!check()) error = "check was false"; } catch (e) { error = e.message; }
+    if (!error) passed++;
+    const li = document.createElement("li");
+    li.textContent = (error ? "FAIL " : "PASS ") + name + (error ? ": " + error : "");
+    document.getElementById("results").append(li);
+  }
+  const base = (over) => ({ ...Snake.create(10, () => 0), food: { x: 9, y: 9 }, ...over });
+
+  test("starts with three parts and no score", () => { const s = Snake.create(); return s.snake.length === 3 && s.score === 0; });
+  test("moves forward one cell", () => { const s = Snake.step(base()); return s.snake[0].x === 6 && s.snake[0].y === 5 && s.snake.length === 3; });
+  test("cannot reverse", () => Snake.turn(base(), "left").direction === "right");
+  test("can turn sideways", () => Snake.turn(base(), "up").direction === "up");
+  test("grows and scores when eating", () => { const s = Snake.step(base({ food: { x: 6, y: 5 } })); return s.snake.length === 4 && s.score === 1; });
+  test("loses at the wall", () => Snake.step(base({ snake: [{ x: 9, y: 0 }] })).status === "lost");
+  test("loses when hitting its body", () => Snake.step(base({ direction: "down", snake: [{x:5,y:5},{x:4,y:5},{x:4,y:6},{x:5,y:6},{x:6,y:6}] })).status === "lost");
+  test("may move into the cell its tail is leaving", () => Snake.step(base({ direction: "down", snake: [{x:5,y:5},{x:4,y:5},{x:4,y:6},{x:5,y:6}] })).status === "playing");
+  test("never puts food on the snake", () => { const f = Snake.placeFood(2, [{x:0,y:0},{x:1,y:0},{x:0,y:1}]); return f.x === 1 && f.y === 1; });
+  test("wins when the board is full", () => Snake.step({ size: 2, snake: [{x:0,y:1},{x:0,y:0},{x:1,y:0}], direction: "right", food: {x:1,y:1}, score: 0, status: "playing" }).status === "won");
+
+  document.getElementById("summary").textContent = `${passed} of ${total} passed`;
+</script>
+</body>
+</html>

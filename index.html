@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snake</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #14211b; color: #eaf3e6; font: 16px/1.5 system-ui, sans-serif; }
+  main { width: min(92vw, 440px); padding: 16px 0; }
+  header { display: flex; justify-content: space-between; align-items: baseline; }
+  h1 { margin: 0; font-size: 1.5rem; }
+  canvas { width: 100%; display: block; margin: 12px 0; background: #1d3027; border-radius: 6px; touch-action: none; }
+  button { font: inherit; padding: 8px 18px; border: 0; border-radius: 6px; background: #f2c14e; color: #14211b; font-weight: 600; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Snake</h1><span>Score <b id="score">0</b> · Best <b id="best">0</b></span></header>
+  <canvas id="board" width="440" height="440" aria-label="Snake game board"></canvas>
+  <footer><span id="message" role="status">Press start, then use arrow keys or swipe.</span><button id="start">Start</button></footer>
+</main>
+<script src="snake.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const ctx = $("board").getContext("2d");
+  const KEYS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right" };
+  let state = Snake.create();
+  let queue = [];
+  let timer = null;
+  let best = 0;
+  try { best = Number(localStorage.getItem("snake-best")) || 0; } catch {}
+
+  function draw() {
+    const cell = $("board").width / state.size;
+    const paint = (part, color) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(part.x * cell + 1, part.y * cell + 1, cell - 2, cell - 2);
+    };
+    ctx.clearRect(0, 0, $("board").width, $("board").height);
+    if (state.food) paint(state.food, "#e4572e");
+    state.snake.forEach((part, i) => paint(part, i ? "#7fb069" : "#c5e6a6"));
+    $("score").textContent = state.score;
+    $("best").textContent = best;
+  }
+
+  function tick() {
+    // One queued turn per step, so two fast key presses both count.
+    if (queue.length) state = Snake.turn(state, queue.shift());
+    state = Snake.step(state);
+    if (state.score > best) {
+      best = state.score;
+      try { localStorage.setItem("snake-best", best); } catch {}
+    }
+    draw();
+    if (state.status === "playing") {
+      timer = setTimeout(tick, Math.max(60, 140 - state.score * 3));
+    } else {
+      $("message").textContent = state.status === "won" ? "You filled the board!" : "Game over.";
+      $("start").textContent = "Play again";
+    }
+  }
+
+  function start() {
+    clearTimeout(timer);
+    state = Snake.create();
+    queue = [];
+    $("message").textContent = "Eat the red squares.";
+    $("start").textContent = "Restart";
+    $("start").blur();
+    tick();
+  }
+
+  function steer(direction) { if (queue.length < 2) queue.push(direction); }
+
+  $("start").addEventListener("click", start);
+  addEventListener("keydown", (event) => {
+    const direction = KEYS[event.key];
+    if (!direction) return;
+    event.preventDefault();
+    steer(direction);
+  });
+
+  let touch = null;
+  $("board").addEventListener("pointerdown", (e) => { touch = { x: e.clientX, y: e.clientY }; });
+  addEventListener("pointerup", (e) => {
+    if (!touch) return;
+    const dx = e.clientX - touch.x, dy = e.clientY - touch.y;
+    touch = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+    steer(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
+  });
+
+  draw();
+</script>
+</body>
+</html>
